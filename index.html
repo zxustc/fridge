@@ -1,0 +1,1232 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>我的冰箱 🧊</title>
+  <style>
+    /* ===== 全局 ===== */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      min-height: 100vh;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      background: radial-gradient(ellipse at 60% 30%, #1a3a5c 0%, #0b1c2e 70%);
+      font-family: 'Segoe UI', sans-serif;
+      overflow: hidden; user-select: none;
+    }
+
+    /* 背景星光 */
+    .stars { position: fixed; inset: 0; pointer-events: none; z-index: 0; }
+    .star {
+      position: absolute; border-radius: 50%; background: #fff;
+      animation: twinkle var(--d, 3s) ease-in-out infinite alternate;
+    }
+    @keyframes twinkle { from { opacity: .1; } to { opacity: .8; } }
+
+    /* 地板 */
+    .floor {
+      position: fixed; bottom: 0; left: 0; right: 0; height: 180px;
+      background: linear-gradient(to top, rgba(0,180,255,.07) 0%, transparent 100%);
+      pointer-events: none; z-index: 0;
+    }
+
+    /* ===== 提示文字 ===== */
+    .hint {
+      position: relative; z-index: 10;
+      color: rgba(255,255,255,.55);
+      font-size: 13px; letter-spacing: 2px; text-transform: uppercase;
+      margin-bottom: 28px;
+      animation: fadeHint 1.2s ease forwards;
+    }
+    @keyframes fadeHint { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:translateY(0); } }
+
+    /* ===== 冰箱外壳 ===== */
+    .scene { perspective: 1200px; position: relative; z-index: 5; }
+
+    .fridge-wrap {
+      position: relative; width: 320px; height: 580px;
+      filter: drop-shadow(0 40px 60px rgba(0,0,0,.7));
+    }
+
+    /* 冰箱本体背景壳 */
+    .fridge-body {
+      position: absolute; inset: 0;
+      border-radius: 22px 22px 18px 18px;
+      background: linear-gradient(160deg, #c8d8e8 0%, #a8bece 40%, #8da8bf 100%);
+      box-shadow: inset 2px 2px 8px rgba(255,255,255,.45), inset -3px -3px 10px rgba(0,0,0,.25);
+      pointer-events: none;
+    }
+    .fridge-body::after {
+      content: '';
+      position: absolute; left: 12px; right: 12px; top: 220px; height: 6px;
+      border-radius: 3px;
+      background: linear-gradient(90deg, #8da8bf, #b0c8d8, #8da8bf);
+      box-shadow: 0 2px 4px rgba(0,0,0,.3), 0 -1px 2px rgba(255,255,255,.4);
+    }
+
+    /* ===== 内部 ===== */
+    .fridge-interior {
+      position: absolute; inset: 0;
+      border-radius: 22px 22px 18px 18px;
+      overflow: hidden; display: flex; flex-direction: column;
+    }
+
+    /* 冷冻室内壁 */
+    .zone-freeze {
+      flex: 0 0 220px; position: relative;
+      background: linear-gradient(180deg, #daeeff 0%, #b8d8f0 100%);
+      border-radius: 20px 20px 0 0; overflow: hidden;
+      cursor: pointer;
+    }
+    /* 冷藏室内壁 */
+    .zone-cool {
+      flex: 1; position: relative;
+      background: linear-gradient(180deg, #e0f0ff 0%, #cce3f7 100%);
+      overflow: hidden; cursor: pointer;
+    }
+    /* 内壁顶部高光 */
+    .zone-freeze::before, .zone-cool::before {
+      content: ''; position: absolute; inset: 0;
+      background: radial-gradient(ellipse at 50% 0%, rgba(255,255,255,.6) 0%, transparent 70%);
+      pointer-events: none;
+    }
+
+    /* 冰箱灯 */
+    .fridge-light {
+      position: absolute; top: 10px; left: 50%; transform: translateX(-50%);
+      width: 80px; height: 18px; border-radius: 0 0 10px 10px;
+      background: rgba(255,255,220,.1);
+      box-shadow: 0 0 0 0 rgba(255,255,200,0);
+      transition: background .4s, box-shadow .4s;
+    }
+    .fridge--open .fridge-light {
+      background: rgba(255,255,220,.95);
+      box-shadow: 0 4px 40px 20px rgba(255,255,180,.35), 0 0 80px 40px rgba(255,240,160,.18);
+    }
+
+    /* ===== 货架 ===== */
+    .shelf {
+      position: absolute; left: 8px; right: 8px; height: 6px;
+      border-radius: 3px;
+      background: linear-gradient(90deg, rgba(255,255,255,.4), rgba(180,220,255,.6), rgba(255,255,255,.4));
+      box-shadow: 0 2px 4px rgba(0,100,180,.2);
+    }
+
+    /* ===== 内容排列行 ===== */
+    .row {
+      position: absolute; left: 0; right: 0;
+      display: flex; align-items: flex-end; justify-content: space-evenly;
+      padding: 0 10px;
+    }
+
+    /* ===== 饮料通用 ===== */
+    .drink {
+      transform-origin: bottom center; cursor: pointer;
+      transition: transform .2s ease;
+      filter: drop-shadow(2px 4px 8px rgba(0,0,0,.25));
+      flex-shrink: 0;
+    }
+    .drink:hover { transform: translateY(-6px) scale(1.06); }
+
+    /* ===== 饮料罐 ===== */
+    .can {
+      width: 40px; height: 72px;
+      border-radius: 6px 6px 4px 4px;
+      position: relative; overflow: hidden;
+    }
+    .can-cola       { background: linear-gradient(160deg, #e8252a 0%, #c0181c 50%, #e8252a 100%); }
+    .can-sprite     { background: linear-gradient(160deg, #3cb84a 0%, #1a7a28 50%, #3cb84a 100%); }
+    .can-icetea     { background: linear-gradient(160deg, #c47a2a 0%, #7a3a0a 50%, #c47a2a 100%); }
+    .can-fanta      { background: linear-gradient(160deg, #ff8c00 0%, #e65c00 50%, #ff8c00 100%); }
+    .can-zerocola   { background: linear-gradient(160deg, #1a1a1a 0%, #3a3a3a 50%, #1a1a1a 100%); }
+    .can-zerosprite { background: linear-gradient(160deg, #e8e8e8 0%, #b0c8b8 50%, #e8e8e8 100%); }
+    .can-greentea   { background: linear-gradient(160deg, #3a8a3a 0%, #2a6a2a 50%, #3a8a3a 100%); }
+    .can-mirinda    { background: linear-gradient(160deg, #6a1a9a 0%, #4a0a7a 50%, #6a1a9a 100%); }
+
+    .can::before {
+      content: ''; position: absolute;
+      top: 0; left: 4px; right: 4px; height: 8px;
+      border-radius: 0 0 6px 6px; background: rgba(200,200,200,.9);
+    }
+    .can::after {
+      content: ''; position: absolute;
+      top: 14px; bottom: 8px; left: 6px; width: 8px;
+      border-radius: 4px; background: rgba(255,255,255,.2);
+    }
+    .can-label {
+      position: absolute;
+      top: 18px; left: 2px; right: 2px; height: 34px;
+      background: rgba(255,255,255,.13);
+      border-radius: 3px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 8px; font-weight: 800; color: #fff;
+      letter-spacing: .5px; text-shadow: 0 1px 2px rgba(0,0,0,.5);
+      flex-direction: column; gap: 1px;
+    }
+    /* 各罐特殊标签样式 */
+    .can-cola .can-label { background: rgba(255,255,255,.2); }
+    .can-sprite .can-label { background: rgba(255,255,255,.18); }
+    .can-icetea .can-label { background: rgba(255,220,140,.25); color: #ffe082; }
+    /* 零糖可乐：银色文字 */
+    .can-zerocola .can-label { color: #c8c8c8; background: rgba(255,255,255,.1); }
+    .can-zerocola .can-label .zero-badge { color: #e0e0e0; font-size: 9px; letter-spacing: 2px; }
+    /* 零糖雪碧：绿色文字 */
+    .can-zerosprite .can-label { color: #1a6a28; background: rgba(255,255,255,.35); }
+    /* 绿茶：浅绿文字 */
+    .can-greentea .can-label { color: #b8ffb8; background: rgba(0,80,0,.2); }
+    /* 美年达：白色字 */
+    .can-mirinda .can-label { background: rgba(255,200,255,.15); }
+    /* 雪碧前盖同色 */
+    .can-zerosprite::before { background: rgba(180,210,180,.9); }
+
+    .can-bottom {
+      position: absolute; bottom: 0; left: 2px; right: 2px; height: 6px;
+      border-radius: 0 0 4px 4px; background: rgba(0,0,0,.2);
+    }
+    .can-cola::before { background: rgba(220,220,220,.95); }
+    .can-sprite::before { background: rgba(220,220,220,.9); }
+    .can-zerocola::before { background: rgba(120,120,120,.85); }
+    .can-mirinda::before { background: rgba(160,60,200,.8); }
+
+    /* ===== 雪糕通用结构 ===== */
+    .popsicle {
+      display: flex; flex-direction: column; align-items: center;
+      position: relative;
+    }
+    /* 冰棍棒 */
+    .stick {
+      width: 8px; height: 22px;
+      background: linear-gradient(180deg, #e8d5a0, #c8a860);
+      border-radius: 0 0 4px 4px;
+      box-shadow: inset -1px 0 2px rgba(0,0,0,.15);
+    }
+
+    /* ===== 梦龙 MAGNUM ===== */
+    .magnum-body {
+      width: 44px; height: 68px;
+      position: relative; overflow: hidden;
+      border-radius: 6px 6px 3px 3px;
+      background: linear-gradient(160deg, #3d1c02 0%, #6b3410 40%, #3d1c02 100%);
+      border: 2px solid #c8960a;
+      box-shadow: 0 0 10px rgba(200,150,10,.3);
+    }
+    .magnum-body::before {
+      content: '';
+      position: absolute; top: 0; left: 0; right: 0; height: 10px;
+      background: linear-gradient(90deg, #a07808, #e8c820, #a07808);
+    }
+    .magnum-body::after {
+      content: '';
+      position: absolute; top: 12px; left: 6px; width: 10px; bottom: 6px;
+      border-radius: 5px; background: rgba(255,220,160,.15);
+    }
+    .magnum-label {
+      position: absolute; top: 16px; left: 0; right: 0;
+      text-align: center;
+      font-size: 7px; font-weight: 900; letter-spacing: 1.5px;
+      color: #e8c820; text-shadow: 0 0 6px rgba(200,150,0,.6);
+    }
+    .magnum-m {
+      position: absolute; bottom: 6px; left: 50%; transform: translateX(-50%);
+      font-size: 16px; font-weight: 900; color: #c8960a;
+      text-shadow: 0 0 8px rgba(200,150,0,.5);
+      line-height: 1;
+    }
+    .magnum-shine {
+      position: absolute; top: 12px; left: 4px; width: 6px; bottom: 4px;
+      background: linear-gradient(180deg, rgba(255,255,255,.12), transparent);
+      border-radius: 3px;
+    }
+
+    /* ===== 冰工厂 ===== */
+    .icefac-body {
+      width: 40px; height: 72px;
+      position: relative; overflow: hidden;
+      border-radius: 5px 5px 3px 3px;
+    }
+    .icefac-bg {
+      position: absolute; inset: 0;
+      background: linear-gradient(160deg, #0d47a1 0%, #1565c0 50%, #0d47a1 100%);
+    }
+    .icefac-stripes {
+      position: absolute; inset: 0;
+      background: repeating-linear-gradient(
+        -45deg,
+        transparent 0px, transparent 6px,
+        rgba(255,255,255,.12) 6px, rgba(255,255,255,.12) 8px
+      );
+    }
+    .icefac-top {
+      position: absolute; top: 0; left: 0; right: 0; height: 12px;
+      background: linear-gradient(90deg, #c62828, #e53935, #c62828);
+    }
+    .icefac-label {
+      position: absolute; top: 18px; left: 3px; right: 3px;
+      background: rgba(255,255,255,.9); border-radius: 3px;
+      padding: 2px 0; text-align: center;
+      font-size: 7px; font-weight: 900; color: #0d47a1; letter-spacing: .5px;
+    }
+    .icefac-bottom-bar {
+      position: absolute; bottom: 0; left: 0; right: 0; height: 10px;
+      background: linear-gradient(90deg, #f9a825, #ffca28, #f9a825);
+    }
+    .icefac-shine {
+      position: absolute; top: 14px; left: 3px; width: 5px; bottom: 12px;
+      background: rgba(255,255,255,.15); border-radius: 3px;
+    }
+
+    /* ===== 可爱多 CORNETTO ===== */
+    .cornetto-body {
+      width: 40px; height: 70px;
+      position: relative; overflow: hidden;
+      clip-path: polygon(5% 0%, 95% 0%, 82% 100%, 18% 100%);
+      background: linear-gradient(160deg, #e91e63 0%, #ad1457 50%, #e91e63 100%);
+    }
+    .cornetto-top {
+      position: absolute; top: 0; left: 0; right: 0; height: 14px;
+      background: linear-gradient(90deg, #ff8f00, #ffca28, #ff8f00);
+    }
+    .cornetto-swirl {
+      position: absolute; top: 18px; left: 50%; transform: translateX(-50%);
+      width: 28px; height: 28px;
+      background: radial-gradient(circle at 40% 40%, rgba(255,255,255,.4), rgba(255,200,200,.2));
+      border-radius: 50%;
+    }
+    .cornetto-label {
+      position: absolute; bottom: 12px; left: 0; right: 0;
+      text-align: center;
+      font-size: 7px; font-weight: 900; letter-spacing: .8px;
+      color: rgba(255,255,255,.9); text-shadow: 0 1px 3px rgba(0,0,0,.4);
+    }
+    .cornetto-shine {
+      position: absolute; top: 16px; left: 6px; width: 5px; bottom: 8px;
+      background: rgba(255,255,255,.18); border-radius: 3px;
+    }
+
+    /* ===== 老冰棍 ===== */
+    .oldpop-body {
+      width: 36px; height: 66px;
+      position: relative; overflow: hidden;
+      border-radius: 8px 8px 3px 3px;
+      background: linear-gradient(160deg, #fff9f0 0%, #f5e8d0 50%, #efe0c0 100%);
+      border: 1px solid rgba(200,170,120,.4);
+    }
+    .oldpop-body::before {
+      content: ''; position: absolute;
+      top: 0; left: 0; right: 0; height: 8px;
+      background: linear-gradient(90deg, #d4a058, #e8c080, #d4a058);
+      border-radius: 8px 8px 0 0;
+    }
+    .oldpop-label {
+      position: absolute; top: 14px; left: 3px; right: 3px;
+      text-align: center;
+      font-size: 7px; font-weight: 800; letter-spacing: .5px;
+      color: #8b5a2b; line-height: 1.3;
+    }
+    .oldpop-shine {
+      position: absolute; top: 10px; left: 4px; width: 6px; bottom: 4px;
+      background: rgba(255,255,255,.5); border-radius: 3px;
+    }
+
+    /* ===== 绿色心情 ===== */
+    .greenmood-body {
+      width: 38px; height: 68px;
+      position: relative; overflow: hidden;
+      border-radius: 8px 8px 4px 4px;
+      background: linear-gradient(160deg, #4cde6a 0%, #22b845 50%, #4cde6a 100%);
+      border: 1.5px solid #18a040;
+      box-shadow: 0 0 8px rgba(60,220,80,.25);
+    }
+    /* 顶部封口 */
+    .greenmood-body::before {
+      content: ''; position: absolute;
+      top: 0; left: 0; right: 0; height: 9px;
+      background: linear-gradient(90deg, #18a040, #6aee88, #18a040);
+    }
+    /* 绿色心情条纹波 */
+    .greenmood-stripe {
+      position: absolute; top: 12px; left: 0; right: 0; height: 18px;
+      background: repeating-linear-gradient(
+        90deg,
+        rgba(255,255,255,.15) 0px, rgba(255,255,255,.15) 4px,
+        transparent 4px, transparent 8px
+      );
+    }
+    .greenmood-label {
+      position: absolute; top: 33px; left: 1px; right: 1px;
+      text-align: center;
+      font-size: 6.5px; font-weight: 900; letter-spacing: .5px;
+      color: rgba(255,255,255,.95); text-shadow: 0 1px 2px rgba(0,0,0,.3);
+      line-height: 1.35;
+    }
+    .greenmood-heart {
+      position: absolute; bottom: 5px; left: 50%; transform: translateX(-50%);
+      font-size: 11px; line-height: 1;
+    }
+    .greenmood-shine {
+      position: absolute; top: 10px; left: 4px; width: 5px; bottom: 4px;
+      background: rgba(255,255,255,.28); border-radius: 3px;
+    }
+
+    /* ===== 水瓶 ===== */
+    .water-bottle {
+      width: 30px; height: 90px;
+      position: relative; display: flex; flex-direction: column; align-items: center;
+    }
+    .water-cap  { width: 14px; height: 10px; border-radius: 3px 3px 0 0; background: #2196f3; flex-shrink: 0; }
+    .water-neck { width: 12px; height: 8px; background: rgba(180,230,255,.8); flex-shrink: 0; }
+    .water-body {
+      flex: 1; width: 100%;
+      background: linear-gradient(160deg, rgba(200,240,255,.8), rgba(160,220,255,.7));
+      border-radius: 0 0 8px 8px;
+      border: 1.5px solid rgba(100,180,255,.5);
+      position: relative; overflow: hidden;
+    }
+    .water-body::after {
+      content: ''; position: absolute;
+      top: 4px; left: 3px; width: 5px; bottom: 4px;
+      border-radius: 3px; background: rgba(255,255,255,.4);
+    }
+
+    /* 冰格 */
+    .ice-tray {
+      position: absolute; top: 120px; left: 50%; transform: translateX(-50%);
+      width: 120px; height: 36px;
+      background: linear-gradient(180deg, #b3d9ff, #8ec5f5);
+      border-radius: 6px;
+      display: grid; grid-template-columns: repeat(5, 1fr);
+      gap: 3px; padding: 4px;
+      box-shadow: 0 2px 8px rgba(0,100,200,.2);
+    }
+    .ice-cube {
+      background: linear-gradient(135deg, rgba(255,255,255,.8), rgba(180,220,255,.6));
+      border-radius: 3px; box-shadow: inset 0 0 3px rgba(255,255,255,.5);
+    }
+
+    /* ===== 雾气 ===== */
+    .mist {
+      position: absolute; pointer-events: none;
+      bottom: -10px; left: 0; right: 0; height: 60px;
+      background: linear-gradient(to bottom, rgba(220,240,255,.6) 0%, transparent 100%);
+      opacity: 0; transition: opacity .6s; filter: blur(4px);
+    }
+    .fridge--open .mist {
+      opacity: 1;
+      animation: mistFlow 2.5s ease-in-out infinite alternate;
+    }
+    @keyframes mistFlow {
+      from { transform: translateY(0) scaleX(1); opacity: .8; }
+      to   { transform: translateY(12px) scaleX(1.1); opacity: .4; }
+    }
+
+    /* ===== 冰箱门（扁平方案，依赖 .scene perspective 产生 3D 透视） ===== */
+    .door-scene { position: absolute; inset: 0; pointer-events: none; }
+
+    .door {
+      position: absolute; left: 0; right: 0;
+      transform-origin: left center;
+      transform-style: preserve-3d;
+      transition: transform .7s cubic-bezier(.4,0,.2,1);
+      cursor: pointer; pointer-events: all;
+    }
+    .door-top {
+      top: 0; height: 226px;
+      border-radius: 22px 22px 0 0;
+      background: linear-gradient(160deg, #d8e8f4 0%, #b8ccde 60%, #a0bace 100%);
+      box-shadow: inset 2px 2px 8px rgba(255,255,255,.45), inset -2px -2px 6px rgba(0,0,0,.15);
+    }
+    .door-bottom {
+      top: 226px; bottom: 0;
+      border-radius: 0 0 18px 18px;
+      background: linear-gradient(160deg, #c8dced 0%, #b0c8dc 60%, #9ab8cc 100%);
+      box-shadow: inset 2px 2px 8px rgba(255,255,255,.4), inset -2px -2px 6px rgba(0,0,0,.18);
+    }
+
+    /* 开门时铰链侧圆角瞬间归零，消除月牙缝隙 */
+    .door-top.door--open    { border-radius: 0 22px 0 0; }
+    .door-bottom.door--open { border-radius: 0 0 18px 0; }
+
+    /* 侧面（自由端）厚度板 —— 真正的 3D 面 */
+    .door-edge {
+      position: absolute;
+      top: 0; bottom: 0;
+      right: 0; width: 20px;
+      transform-origin: right center;
+      transform: rotateY(90deg);
+      backface-visibility: visible;
+      background: linear-gradient(to right,
+        #506070 0%, #7090a8 30%, #88a8c0 50%, #7090a8 70%, #506070 100%);
+    }
+    /* 圆角按"开门后从背面看"的视角设置 —— 翻转到左侧 */
+    .door-top    .door-edge { border-radius: 20px 0 0 0; }
+    .door-bottom .door-edge { border-radius: 0 0 0 18px; }
+
+    /* 开门时铰链处的夹角阴影，体现门与冰箱体之间的角度 */
+    .door--open {
+      box-shadow: inset 14px 0 22px -6px rgba(0,0,0,.55);
+    }
+    /* 门面高光 */
+    .door::before {
+      content: ''; position: absolute;
+      top: 10px; left: 8px; right: 8px; height: 40%;
+      background: linear-gradient(to bottom, rgba(255,255,255,.28), transparent);
+      border-radius: 12px 12px 0 0; pointer-events: none;
+    }
+    /* 门面凹槽边框 */
+    .door::after {
+      content: ''; position: absolute; inset: 8px;
+      border: 1.5px solid rgba(80,110,130,.22);
+      border-radius: 14px; pointer-events: none;
+    }
+
+    /* 门把手 */
+    .handle {
+      position: absolute; right: 18px; top: 50%; transform: translateY(-50%);
+      width: 12px; height: 70px;
+      background: linear-gradient(90deg, #667788, #c0d4e0, #c8d8e4, #c0d4e0, #667788);
+      border-radius: 6px;
+      box-shadow: 3px 3px 6px rgba(0,0,0,.4), -1px -1px 3px rgba(255,255,255,.4);
+    }
+    .door-top .handle { height: 52px; }
+
+    /* 品牌 */
+    .brand {
+      position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%);
+      font-size: 15px; font-weight: 800; letter-spacing: 4px;
+      color: rgba(255,255,255,.65); text-shadow: 0 1px 3px rgba(0,0,0,.2);
+      white-space: nowrap;
+    }
+    .door-top .brand { display: none; }
+
+    /* 温度显示 */
+    .temp-display {
+      position: absolute; top: 24px; left: 50%; transform: translateX(-50%);
+      background: rgba(0,30,60,.6); border: 1px solid rgba(100,180,255,.4);
+      border-radius: 8px; padding: 6px 14px;
+      display: flex; flex-direction: column; align-items: center;
+      backdrop-filter: blur(4px);
+    }
+    .temp-value {
+      font-size: 24px; font-weight: 700; color: #7dd8ff;
+      text-shadow: 0 0 10px rgba(100,200,255,.6); line-height: 1;
+    }
+    .temp-label { font-size: 9px; color: rgba(150,210,255,.7); letter-spacing: 1px; margin-top: 2px; }
+
+    /* ===== 提示气泡 ===== */
+    .tooltip {
+      position: absolute; top: -38px; left: 50%; transform: translateX(-50%);
+      background: rgba(0,0,0,.7); color: #fff; font-size: 11px;
+      padding: 5px 12px; border-radius: 12px; white-space: nowrap;
+      opacity: 0; pointer-events: none; transition: opacity .3s;
+    }
+    .tooltip::after {
+      content: ''; position: absolute;
+      bottom: -6px; left: 50%; transform: translateX(-50%);
+      border: 6px solid transparent; border-top-color: rgba(0,0,0,.7); border-bottom: none;
+    }
+    .door:hover .tooltip { opacity: 1; }
+    .door--open .tooltip { opacity: 0 !important; pointer-events: none; }
+
+    /* ===== 底部铭牌 ===== */
+    .badge {
+      position: relative; z-index: 10; margin-top: 20px;
+      padding: 6px 20px;
+      background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.15);
+      border-radius: 20px; color: rgba(255,255,255,.4);
+      font-size: 11px; letter-spacing: 1.5px; backdrop-filter: blur(4px);
+    }
+
+    /* ===== 开发者署名 ===== */
+    .dev-credit {
+      position: fixed; bottom: 18px; left: 22px;
+      z-index: 20;
+      color: rgba(255,255,255,.28);
+      font-size: 11px; letter-spacing: 1px;
+      font-family: 'Segoe UI', monospace;
+      pointer-events: none;
+    }
+    .dev-credit span { color: rgba(100,180,255,.45); }
+
+    /* ===== 展示台（购买后放大出现在右侧） ===== */
+    @keyframes scanLine { from { top: 8px; } to { top: calc(100% - 8px); } }
+    @keyframes paySuccess { 0%{transform:scale(1)} 40%{transform:scale(1.18)} 70%{transform:scale(.95)} 100%{transform:scale(1)} }
+  </style>
+</head>
+<body>
+
+<div class="stars" id="stars"></div>
+<div class="floor"></div>
+
+<p class="hint">✨ 点击冰箱门开门 · 点击饮料购买</p>
+
+<div class="scene">
+  <div class="fridge-wrap" id="fridge">
+
+    <!-- 外壳质感覆盖层（放最底层，内部才能显示在上面） -->
+    <div class="fridge-body"></div>
+
+    <!-- ===== 内部 ===== -->
+    <div class="fridge-interior">
+
+      <!-- 冷冻室 -->
+      <div class="zone-freeze" id="zoneFreeze">
+        <div class="fridge-light"></div>
+
+        <!-- 冰格（顶部） -->
+        <div class="ice-tray">
+          <div class="ice-cube"></div><div class="ice-cube"></div>
+          <div class="ice-cube"></div><div class="ice-cube"></div>
+          <div class="ice-cube"></div>
+        </div>
+
+        <!-- 第一排雪糕：梦龙 + 冰工厂 + 可爱多 -->
+        <div class="row" style="bottom:100px;">
+          <div class="drink" title="梦龙 Magnum">
+            <div class="popsicle">
+              <div class="magnum-body"><div class="magnum-label">MAGNUM</div><div class="magnum-m">M</div><div class="magnum-shine"></div></div>
+              <div class="stick"></div>
+            </div>
+          </div>
+          <div class="drink" title="冰工厂">
+            <div class="popsicle">
+              <div class="icefac-body"><div class="icefac-bg"></div><div class="icefac-stripes"></div><div class="icefac-top"></div><div class="icefac-label">冰工厂</div><div class="icefac-bottom-bar"></div><div class="icefac-shine"></div></div>
+              <div class="stick"></div>
+            </div>
+          </div>
+          <div class="drink" title="可爱多 Cornetto">
+            <div class="popsicle">
+              <div class="cornetto-body"><div class="cornetto-top"></div><div class="cornetto-swirl"></div><div class="cornetto-label">CORNETTO</div><div class="cornetto-shine"></div></div>
+              <div class="stick"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 第二排雪糕：老冰棍 + 绿色心情 -->
+        <div class="row" style="bottom:6px;">
+          <div class="drink" title="老冰棍">
+            <div class="popsicle">
+              <div class="oldpop-body"><div class="oldpop-label">老冰棍<br>经典</div><div class="oldpop-shine"></div></div>
+              <div class="stick"></div>
+            </div>
+          </div>
+          <div class="drink" title="绿色心情">
+            <div class="popsicle">
+              <div class="greenmood-body"><div class="greenmood-stripe"></div><div class="greenmood-label">绿色<br>心情</div><div class="greenmood-heart">💚</div><div class="greenmood-shine"></div></div>
+              <div class="stick"></div>
+            </div>
+          </div>
+          <div class="drink" title="梦龙 Magnum">
+            <div class="popsicle">
+              <div class="magnum-body"><div class="magnum-label">MAGNUM</div><div class="magnum-m">M</div><div class="magnum-shine"></div></div>
+              <div class="stick"></div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- 冷藏室 -->
+      <div class="zone-cool" id="zoneCool">
+        <!-- 货架 -->
+        <div class="shelf" style="top:84px;"></div>
+        <div class="shelf" style="top:182px;"></div>
+
+        <!-- 第一层：可乐 + 无糖可乐 + 雪碧 + 无糖雪碧 -->
+        <div class="row" style="top:8px;">
+          <div class="drink" title="可乐">
+            <div class="can can-cola"><div class="can-label">Coca<br>Cola</div><div class="can-bottom"></div></div>
+          </div>
+          <div class="drink" title="无糖可乐">
+            <div class="can can-zerocola"><div class="can-label"><span class="zero-badge">ZERO</span>可乐</div><div class="can-bottom"></div></div>
+          </div>
+          <div class="drink" title="雪碧">
+            <div class="can can-sprite"><div class="can-label">SPRITE</div><div class="can-bottom"></div></div>
+          </div>
+          <div class="drink" title="无糖雪碧">
+            <div class="can can-zerosprite"><div class="can-label"><span style="color:#1a6a28;font-size:8px;font-weight:900;">ZERO</span><span style="color:#1a6a28;">雪碧</span></div><div class="can-bottom"></div></div>
+          </div>
+        </div>
+
+        <!-- 第二层：冰红茶 + 绿茶 + 美年达葡萄 + 芬达 -->
+        <div class="row" style="top:96px;">
+          <div class="drink" title="冰红茶">
+            <div class="can can-icetea"><div class="can-label">冰红茶</div><div class="can-bottom"></div></div>
+          </div>
+          <div class="drink" title="绿茶">
+            <div class="can can-greentea"><div class="can-label"><span style="color:#b8ffb8;font-size:8px;font-weight:900;">绿茶</span></div><div class="can-bottom"></div></div>
+          </div>
+          <div class="drink" title="美年达葡萄">
+            <div class="can can-mirinda"><div class="can-label"><span style="font-size:7px;letter-spacing:.3px;">Mirinda</span><span style="font-size:7px;">葡萄</span></div><div class="can-bottom"></div></div>
+          </div>
+          <div class="drink" title="芬达">
+            <div class="can can-fanta"><div class="can-label">Fanta</div><div class="can-bottom"></div></div>
+          </div>
+        </div>
+
+        <!-- 第三层：水 × 2 + 橙汁 + 苹果汁（瓶装） -->
+        <div class="row" style="top:194px;">
+          <div class="drink" title="矿泉水">
+            <div class="water-bottle"><div class="water-cap"></div><div class="water-neck"></div><div class="water-body"></div></div>
+          </div>
+          <div class="drink" title="矿泉水">
+            <div class="water-bottle"><div class="water-cap"></div><div class="water-neck"></div><div class="water-body"></div></div>
+          </div>
+          <div class="drink" title="橙汁">
+            <div class="juice-bottle" style="--cap:#e53935;--body-color:rgba(255,152,0,.88);">
+              <div class="bottle-cap"></div><div class="bottle-neck"></div>
+              <div class="bottle-body"><div class="bottle-label">🍊</div></div>
+            </div>
+          </div>
+          <div class="drink" title="苹果汁">
+            <div class="juice-bottle" style="--cap:#388e3c;--body-color:rgba(139,195,74,.88);">
+              <div class="bottle-cap"></div><div class="bottle-neck"></div>
+              <div class="bottle-body"><div class="bottle-label">🍎</div></div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- 雾气 -->
+    <div class="mist"></div>
+
+    <!-- ===== 两扇门 ===== -->
+    <div class="door-scene">
+
+      <!-- 冷冻门（上） -->
+      <div class="door door-top" id="doorTop">
+        <div class="tooltip">点击打开冷冻室 ❄️</div>
+        <div class="temp-display">
+          <div class="temp-value">-18°</div>
+          <div class="temp-label">FREEZE</div>
+        </div>
+        <div class="handle"></div>
+        <div class="door-edge"></div>
+      </div>
+
+      <!-- 冷藏门（下） -->
+      <div class="door door-bottom" id="doorBottom">
+        <div class="tooltip">点击打开冷藏室 🥤</div>
+        <div class="handle"></div>
+        <div class="brand">COOLBOX</div>
+        <div class="door-edge"></div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<div class="badge">COOLBOX PRO · NO-FROST · A+++</div>
+
+<!-- 开发者署名 -->
+<div class="dev-credit">developed by <span>adaxzhou</span></div>
+
+<!-- 果汁瓶 CSS -->
+<style>
+  .juice-bottle {
+    width: 34px; height: 82px;
+    position: relative; display: flex; flex-direction: column; align-items: center;
+  }
+  .bottle-cap  { width: 18px; height: 10px; border-radius: 3px 3px 0 0; background: var(--cap, #f44336); flex-shrink: 0; }
+  .bottle-neck { width: 14px; height: 12px; background: var(--body-color, rgba(255,152,0,.85)); flex-shrink: 0; }
+  .bottle-body {
+    flex: 1; width: 100%;
+    background: var(--body-color, rgba(255,152,0,.85));
+    border-radius: 0 0 8px 8px; position: relative; overflow: hidden;
+  }
+  .bottle-body::after {
+    content: ''; position: absolute;
+    top: 6px; left: 4px; width: 6px; bottom: 6px;
+    border-radius: 3px; background: rgba(255,255,255,.3);
+  }
+  .bottle-label {
+    position: absolute; top: 10px; left: 3px; right: 3px; height: 32px;
+    background: rgba(255,255,255,.7); border-radius: 2px;
+    display: flex; align-items: center; justify-content: center; font-size: 14px;
+  }
+
+  /* 展示台 */
+  #showcase {
+    position: fixed;
+    right: 24px; top: 50%; transform: translateY(-50%);
+    z-index: 100;
+    display: flex; flex-direction: column; align-items: center;
+    gap: 0;
+    pointer-events: none;
+    width: 140px;
+  }
+  /* 塑料袋袋口 */
+  #bag-handles {
+    display: flex; gap: 32px; align-items: flex-end;
+    height: 32px;
+    width: 110px;
+  }
+  .bag-handle {
+    width: 16px; height: 32px;
+    border: 3.5px solid rgba(180,220,255,.6);
+    border-bottom: none;
+    border-radius: 8px 8px 0 0;
+    background: transparent;
+  }
+  /* 塑料袋主体 */
+  #bag-body {
+    width: 140px; height: 180px;
+    border-radius: 8px 8px 22px 22px;
+    background: linear-gradient(160deg,
+      rgba(200,230,255,.20) 0%,
+      rgba(160,210,255,.28) 40%,
+      rgba(180,220,255,.16) 100%
+    );
+    border: 2px solid rgba(180,220,255,.45);
+    backdrop-filter: blur(6px);
+    box-shadow:
+      inset 2px 2px 14px rgba(255,255,255,.18),
+      0 10px 40px rgba(0,0,0,.4);
+    position: relative;
+    overflow: hidden;
+    flex-shrink: 0;
+  }
+  /* 塑料袋高光条 */
+  #bag-body::before {
+    content: ''; position: absolute;
+    top: 8px; left: 12px; width: 12px; bottom: 12px;
+    border-radius: 6px;
+    background: linear-gradient(180deg, rgba(255,255,255,.3), transparent);
+    pointer-events: none; z-index: 2;
+  }
+  #bag-label {
+    position: absolute; bottom: 10px; left: 0; right: 0;
+    color: rgba(180,230,255,.65);
+    font-size: 10px; font-weight: 700; letter-spacing: 1px;
+    text-align: center;
+    z-index: 3;
+    text-shadow: 0 1px 4px rgba(0,0,0,.4);
+  }
+  #bag-count {
+    position: absolute; top: 8px; right: 10px;
+    background: rgba(80,160,255,.75);
+    color: #fff; font-size: 10px; font-weight: 800;
+    border-radius: 10px; padding: 1px 8px;
+    min-width: 22px; text-align: center;
+    z-index: 4;
+  }
+
+  /* 袋内商品堆叠（绝对定位，互相重叠） */
+  .bag-item {
+    position: absolute;
+    transform-origin: bottom center;
+    filter: drop-shadow(1px 3px 6px rgba(0,0,0,.45));
+    pointer-events: none;
+  }
+
+  @keyframes dropIntoBag {
+    0%   { opacity:0; transform: translateY(-90px) scale(1.5) rotate(-15deg); }
+    55%  { opacity:1; transform: translateY(8px) scale(.72) rotate(5deg); }
+    75%  { transform: translateY(-4px) scale(.78) rotate(-2deg); }
+    100% { opacity:1; transform: translateY(0) scale(.75) rotate(var(--rot,0deg)); }
+  }
+  @keyframes bagBounce {
+    0%   { transform: scaleY(1) scaleX(1); }
+    30%  { transform: scaleY(.93) scaleX(1.04); }
+    65%  { transform: scaleY(1.03) scaleX(.98); }
+    100% { transform: scaleY(1) scaleX(1); }
+  }
+  @keyframes bagAppear {
+    0%   { opacity:0; transform: translateX(50px) scale(.7); }
+    100% { opacity:1; transform: translateX(0) scale(1); }
+  }
+
+  /* ===== 左侧按钮 ===== */
+  #side-btns {
+    position: fixed; left: 28px; top: 50%; transform: translateY(-50%);
+    z-index: 100;
+    display: flex; flex-direction: column; gap: 14px;
+  }
+  .side-btn {
+    width: 54px; padding: 12px 0;
+    display: flex; flex-direction: column; align-items: center; gap: 4px;
+    background: rgba(20,50,80,.65);
+    border: 1.5px solid rgba(100,180,255,.3);
+    border-radius: 14px;
+    color: rgba(200,230,255,.85);
+    font-size: 11px; font-weight: 700; letter-spacing: .5px;
+    cursor: pointer;
+    backdrop-filter: blur(8px);
+    box-shadow: 0 4px 16px rgba(0,0,0,.4);
+    transition: background .2s, transform .15s, border-color .2s;
+    user-select: none;
+  }
+  .side-btn:hover {
+    background: rgba(40,90,140,.75);
+    border-color: rgba(100,180,255,.6);
+    transform: scale(1.07);
+  }
+  .side-btn:active { transform: scale(.96); }
+  .side-btn .btn-icon { font-size: 20px; line-height: 1; }
+
+  /* 打赏二维码遮罩 */
+  #tip-modal {
+    position: fixed; inset: 0; z-index: 2000;
+    background: rgba(0,0,0,.75); backdrop-filter: blur(6px);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 16px;
+    animation: fadeIn .25s ease;
+  }
+  @keyframes fadeIn { from{opacity:0} to{opacity:1} }
+  #tip-modal img {
+    width: 220px; height: 220px; object-fit: contain;
+    border-radius: 16px;
+    box-shadow: 0 8px 40px rgba(0,0,0,.6);
+  }
+  #tip-modal p {
+    color: rgba(200,230,255,.85); font-size: 14px; letter-spacing: 1px;
+  }
+  #tip-modal .close-tip {
+    color: rgba(150,200,255,.5); font-size: 12px;
+    cursor: pointer; letter-spacing: 1px;
+    padding: 6px 20px;
+    border: 1px solid rgba(100,180,255,.2); border-radius: 20px;
+  }
+</style>
+
+<!-- 塑料袋展示台 -->
+<div id="showcase" style="display:none;">
+  <div id="bag-handles">
+    <div class="bag-handle"></div>
+    <div class="bag-handle"></div>
+  </div>
+  <div id="bag-body">
+    <div id="bag-count">0</div>
+    <div id="bag-label"></div>
+  </div>
+</div>
+
+<!-- 左侧按钮 -->
+<div id="side-btns">
+  <button class="side-btn" id="btnRestock">
+    <span class="btn-icon">📦</span>补货
+  </button>
+  <button class="side-btn" id="btnTip">
+    <span class="btn-icon">💝</span>打赏
+  </button>
+</div>
+
+<script>
+  /* 星空生成 */
+  const starsEl = document.getElementById('stars');
+  for (let i = 0; i < 80; i++) {
+    const s = document.createElement('div');
+    s.className = 'star';
+    const size = Math.random() * 2.5 + .5;
+    s.style.cssText = `width:${size}px;height:${size}px;top:${Math.random()*100}%;left:${Math.random()*100}%;--d:${(Math.random()*3+2).toFixed(1)}s;animation-delay:${(Math.random()*4).toFixed(1)}s;`;
+    starsEl.appendChild(s);
+  }
+
+  /* ===== 补货：保存初始内部 HTML ===== */
+  const zoneFreeze = document.getElementById('zoneFreeze');
+  const zoneCool   = document.getElementById('zoneCool');
+  const freezeInit = zoneFreeze.innerHTML;
+  const coolInit   = zoneCool.innerHTML;
+
+  /* ===== 冰箱门交互 ===== */
+  const fridge  = document.getElementById('fridge');
+  const doorTop = document.getElementById('doorTop');
+  const doorBot = document.getElementById('doorBottom');
+  let topOpen = false, botOpen = false;
+
+  function syncFridgeClass() {
+    fridge.classList.toggle('fridge--open', topOpen || botOpen);
+  }
+
+  function setDoor(door, open) {
+    door.style.transform = open
+      ? 'rotateY(-125deg)'
+      : 'rotateY(0deg)';
+    door.classList.toggle('door--open', open);
+  }
+
+  doorTop.addEventListener('click', () => {
+    topOpen = !topOpen;
+    setDoor(doorTop, topOpen);
+    syncFridgeClass();
+    playClick();
+  });
+
+  doorBot.addEventListener('click', () => {
+    botOpen = !botOpen;
+    setDoor(doorBot, botOpen);
+    syncFridgeClass();
+    playClick();
+  });
+
+  /* 点击内壁关门 */
+  zoneFreeze.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (topOpen) { topOpen = false; setDoor(doorTop, false); syncFridgeClass(); playClick(); }
+  });
+  zoneCool.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (botOpen) { botOpen = false; setDoor(doorBot, false); syncFridgeClass(); playClick(); }
+  });
+
+  /* ===== 塑料袋展示台 ===== */
+  const showcase  = document.getElementById('showcase');
+  const bagBody   = document.getElementById('bag-body');
+  const bagLabel  = document.getElementById('bag-label');
+  const bagCount  = document.getElementById('bag-count');
+  let bagItems    = 0;
+  let bagTimer    = null;
+
+  function showInBag(name, drinkEl) {
+    // 首次出现时显示袋子
+    if (showcase.style.display === 'none') {
+      showcase.style.display = 'flex';
+      showcase.style.animation = 'bagAppear .4s cubic-bezier(.34,1.3,.64,1) forwards';
+    }
+
+    // 克隆商品，绝对定位随机落点
+    const clone = drinkEl.cloneNode(true);
+    clone.className = 'bag-item';
+    // 每件商品随机位置在袋子中央区域堆叠
+    const positions = [
+      {left:'18px', bottom:'28px'}, {left:'55px', bottom:'32px'},
+      {left:'35px', bottom:'55px'}, {left:'10px', bottom:'58px'},
+      {left:'65px', bottom:'55px'}, {left:'42px', bottom:'28px'},
+    ];
+    const slot = positions[bagItems % positions.length];
+    const rots = [-12, 8, -5, 14, -9, 6];
+    const rot = rots[bagItems % rots.length];
+    clone.style.left   = slot.left;
+    clone.style.bottom = slot.bottom;
+    clone.style.setProperty('--rot', rot + 'deg');
+    clone.style.animation = 'dropIntoBag .55s cubic-bezier(.34,1.2,.64,1) forwards';
+    clone.style.zIndex = String(10 + bagItems);
+    // 插在 bagBody 中（在 label/count 之前）
+    bagBody.appendChild(clone);
+
+    bagItems++;
+    bagCount.textContent = bagItems;
+    bagLabel.textContent = name;
+
+    // 袋子弹跳
+    bagBody.style.animation = 'none';
+    void bagBody.offsetWidth;
+    bagBody.style.animation = 'bagBounce .4s ease forwards';
+
+    // 超过 6 件移掉最早的商品
+    const items = bagBody.querySelectorAll('.bag-item');
+    if (items.length > 6) items[0].remove();
+
+    // 5 秒无新增后淡出
+    clearTimeout(bagTimer);
+    bagTimer = setTimeout(() => {
+      showcase.style.transition = 'opacity .5s';
+      showcase.style.opacity = '0';
+      setTimeout(() => {
+        showcase.style.display = 'none';
+        showcase.style.opacity = '1';
+        showcase.style.transition = '';
+        bagBody.querySelectorAll('.bag-item').forEach(n => n.remove());
+        bagItems = 0;
+        bagCount.textContent = '0';
+        bagLabel.textContent = '';
+      }, 520);
+    }, 5000);
+  }
+
+  /* 饮料/雪糕点击 */
+  function attachDrinkListeners(root) {
+    root.querySelectorAll('.drink').forEach(d => {
+      d.addEventListener('click', e => {
+        e.stopPropagation();
+        const name = d.getAttribute('title') || '商品';
+
+        // 判断是雪糕还是饮料
+        const isIceCream = !!d.querySelector('.popsicle, .magnum-body, .icefac-body, .cornetto-body, .oldpop-body, .greenmood-body');
+
+        // 弹跳
+        d.style.transition = 'transform .15s';
+        d.style.transform = 'translateY(-18px) scale(1.15)';
+        setTimeout(() => { d.style.transform = ''; d.style.transition = ''; }, 250);
+
+        if (isIceCream) playCrispSound(); else playFizzSound();
+
+        showInBag(name, d);
+
+        setTimeout(() => {
+          d.style.transition = 'transform .3s ease-in, opacity .3s';
+          d.style.transform = 'translateY(-50px) scale(1.1)';
+          d.style.opacity = '0';
+          setTimeout(() => d.remove(), 320);
+          showToast('🎉 拿走了' + name + '，已扣款 ¥5.00');
+        }, 500);
+      });
+    });
+  }
+  attachDrinkListeners(document);
+
+  /* Toast */
+  function showToast(msg) {
+    let t = document.getElementById('toast');
+    if (!t) {
+      t = document.createElement('div');
+      t.id = 'toast';
+      Object.assign(t.style, {
+        position:'fixed', bottom:'40px', left:'50%',
+        transform:'translateX(-50%)',
+        background:'rgba(0,0,0,.82)', color:'#fff',
+        padding:'12px 24px', borderRadius:'24px',
+        fontSize:'14px', zIndex:'3000',
+        transition:'opacity .4s', pointerEvents:'none',
+        backdropFilter:'blur(8px)',
+        boxShadow:'0 4px 20px rgba(0,0,0,.5)',
+        whiteSpace:'nowrap',
+      });
+      document.body.appendChild(t);
+    }
+    t.textContent = msg;
+    t.style.opacity = '1';
+    clearTimeout(t._timer);
+    t._timer = setTimeout(() => t.style.opacity = '0', 2800);
+  }
+
+  /* ===== 补货 ===== */
+  document.getElementById('btnRestock').addEventListener('click', () => {
+    zoneFreeze.innerHTML = freezeInit;
+    zoneCool.innerHTML   = coolInit;
+    attachDrinkListeners(zoneFreeze);
+    attachDrinkListeners(zoneCool);
+    // 重新绑定关门事件（内壁被替换了）
+    zoneFreeze.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (topOpen) { topOpen = false; setDoor(doorTop, false); syncFridgeClass(); playClick(); }
+    });
+    zoneCool.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (botOpen) { botOpen = false; setDoor(doorBot, false); syncFridgeClass(); playClick(); }
+    });
+    showToast('📦 补货完成！冰箱已满');
+    playClick();
+  });
+
+  /* ===== 打赏 ===== */
+  document.getElementById('btnTip').addEventListener('click', () => {
+    const modal = document.createElement('div');
+    modal.id = 'tip-modal';
+    modal.innerHTML = `
+      <p>谢谢你的打赏 💝</p>
+      <img src="file:///Users/xin/Desktop/money_come.png" alt="收款码">
+      <div class="close-tip" onclick="this.closest('#tip-modal').remove()">点击关闭</div>
+    `;
+    modal.addEventListener('click', (e) => { if (e.target === modal) modal.remove(); });
+    document.body.appendChild(modal);
+  });
+
+  /* ===== 开关门音效 ===== */
+  function playClick() {
+    try {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.connect(gain); gain.connect(ctx.destination);
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(300, ctx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(160, ctx.currentTime + .14);
+      gain.gain.setValueAtTime(.15, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(.001, ctx.currentTime + .2);
+      osc.start(); osc.stop(ctx.currentTime + .22);
+    } catch(e) {}
+  }
+
+  /* ===== 碳酸饮料音效：噗呲哈！ ===== */
+  function playFizzSound() {
+    try {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const t = ctx.currentTime;
+
+      // 噗：低频冲击
+      const buf = ctx.createBuffer(1, ctx.sampleRate * .06, ctx.sampleRate);
+      const d = buf.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length);
+      const pop = ctx.createBufferSource();
+      pop.buffer = buf;
+      const popFilter = ctx.createBiquadFilter();
+      popFilter.type = 'lowpass';
+      popFilter.frequency.setValueAtTime(600, t);
+      popFilter.frequency.exponentialRampToValueAtTime(80, t + .06);
+      const popGain = ctx.createGain();
+      popGain.gain.setValueAtTime(.7, t);
+      popGain.gain.exponentialRampToValueAtTime(.001, t + .08);
+      pop.connect(popFilter); popFilter.connect(popGain); popGain.connect(ctx.destination);
+      pop.start(t); pop.stop(t + .1);
+
+      // 呲：白噪 + 滤波下扫
+      const noiseBuf = ctx.createBuffer(1, ctx.sampleRate * .35, ctx.sampleRate);
+      const nd = noiseBuf.getChannelData(0);
+      for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
+      const noise = ctx.createBufferSource();
+      noise.buffer = noiseBuf;
+      const nf = ctx.createBiquadFilter();
+      nf.type = 'bandpass';
+      nf.frequency.setValueAtTime(2400, t + .04);
+      nf.frequency.exponentialRampToValueAtTime(400, t + .38);
+      nf.Q.value = 1.2;
+      const ng = ctx.createGain();
+      ng.gain.setValueAtTime(.28, t + .04);
+      ng.gain.exponentialRampToValueAtTime(.001, t + .38);
+      noise.connect(nf); nf.connect(ng); ng.connect(ctx.destination);
+      noise.start(t + .04); noise.stop(t + .4);
+
+      // 哈：短促高频收尾
+      const haOsc = ctx.createOscillator();
+      const haGain = ctx.createGain();
+      haOsc.type = 'sine';
+      haOsc.frequency.setValueAtTime(900, t + .28);
+      haOsc.frequency.exponentialRampToValueAtTime(500, t + .42);
+      haGain.gain.setValueAtTime(.1, t + .28);
+      haGain.gain.exponentialRampToValueAtTime(.001, t + .44);
+      haOsc.connect(haGain); haGain.connect(ctx.destination);
+      haOsc.start(t + .28); haOsc.stop(t + .46);
+    } catch(e) {}
+  }
+
+  /* ===== 雪糕音效：冰冰爽爽 ===== */
+  function playCrispSound() {
+    try {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const t = ctx.currentTime;
+
+      // 短促冰晶叮声 × 3
+      [0, .1, .2].forEach((delay, i) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'triangle';
+        const freqs = [2200, 2600, 1900];
+        osc.frequency.setValueAtTime(freqs[i], t + delay);
+        osc.frequency.exponentialRampToValueAtTime(freqs[i] * 0.7, t + delay + .12);
+        gain.gain.setValueAtTime(.12, t + delay);
+        gain.gain.exponentialRampToValueAtTime(.001, t + delay + .14);
+        osc.connect(gain); gain.connect(ctx.destination);
+        osc.start(t + delay); osc.stop(t + delay + .16);
+      });
+
+      // 冰沙沙：短噪声
+      const iceBuf = ctx.createBuffer(1, ctx.sampleRate * .18, ctx.sampleRate);
+      const id = iceBuf.getChannelData(0);
+      for (let i = 0; i < id.length; i++) id[i] = (Math.random() * 2 - 1) * (1 - i / id.length);
+      const iceSrc = ctx.createBufferSource();
+      iceSrc.buffer = iceBuf;
+      const iceF = ctx.createBiquadFilter();
+      iceF.type = 'highpass'; iceF.frequency.value = 3000;
+      const iceG = ctx.createGain();
+      iceG.gain.setValueAtTime(.15, t); iceG.gain.exponentialRampToValueAtTime(.001, t + .2);
+      iceSrc.connect(iceF); iceF.connect(iceG); iceG.connect(ctx.destination);
+      iceSrc.start(t); iceSrc.stop(t + .22);
+    } catch(e) {}
+  }
+</script>
+</body>
+</html>
