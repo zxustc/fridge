@@ -1137,7 +1137,7 @@
     modal.id = 'tip-modal';
     modal.innerHTML = `
       <p>谢谢你的打赏 💝</p>
-      <img src="file:///Users/xin/Desktop/money_come.png" alt="收款码">
+      <img src="money_come.png" alt="收款码">
       <div class="close-tip" onclick="this.closest('#tip-modal').remove()">点击关闭</div>
     `;
     modal.addEventListener('click', (e) => { if (e.target === modal) modal.remove(); });
