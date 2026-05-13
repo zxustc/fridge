@@ -444,9 +444,26 @@
       box-shadow: inset 2px 2px 8px rgba(255,255,255,.4), inset -2px -2px 6px rgba(0,0,0,.18);
     }
 
-    /* 开门时铰链侧圆角瞬间归零，消除月牙缝隙 */
-    .door-top.door--open    { border-radius: 0 22px 0 0; }
-    .door-bottom.door--open { border-radius: 0 0 18px 0; }
+    /* 开门时：铰链侧保持圆角，自由端归零与厚度板无缝衔接 */
+    .door-top.door--open    { border-radius: 22px 0 0 0; }
+    .door-bottom.door--open { border-radius: 0 0 0 18px; }
+
+    /* 自由端角落贴片：覆盖门面与厚度层之间的残留缝隙，仅开门时显示 */
+    .door-cap {
+      position: absolute; right: 0;
+      width: 22px;
+      pointer-events: none; z-index: 1;
+      display: none;
+    }
+    .door--open .door-cap { display: block; }
+    .door-top .door-cap {
+      top: 0; height: 22px;
+      background: linear-gradient(135deg, #d8e8f4 0%, #b8ccde 100%);
+    }
+    .door-bottom .door-cap {
+      bottom: 0; height: 20px;
+      background: linear-gradient(135deg, #c8dced 0%, #9ab8cc 100%);
+    }
 
     /* 侧面（自由端）厚度板 —— 真正的 3D 面 */
     .door-edge {
@@ -705,6 +722,7 @@
         </div>
         <div class="handle"></div>
         <div class="door-edge"></div>
+        <div class="door-cap"></div>
       </div>
 
       <!-- 冷藏门（下） -->
@@ -713,6 +731,7 @@
         <div class="handle"></div>
         <div class="brand">COOLBOX</div>
         <div class="door-edge"></div>
+        <div class="door-cap"></div>
       </div>
 
     </div>
